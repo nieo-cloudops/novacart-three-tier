@@ -1,0 +1,54 @@
+services:
+  db:
+    image: mysql:8.4
+    container_name: novacart-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: local_root_password_change_me
+      MYSQL_DATABASE: novacart
+      MYSQL_USER: novacart_user
+      MYSQL_PASSWORD: local_app_password_change_me
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/001-init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-plocal_root_password_change_me"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build: ./backend
+    container_name: novacart-api
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: novacart
+      DB_USER: novacart_user
+      DB_PASSWORD: local_app_password_change_me
+      PORT: 5000
+      CORS_ORIGIN: http://localhost:5173
+    ports:
+      - "5000:5000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    container_name: novacart-web
+    restart: unless-stopped
+    environment:
+      VITE_API_URL: http://localhost:5000/api
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
+volumes:
+  mysql_data:
